@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.1.1 — 2026-12-31
 
+- Fix: `CachedFlagProvider` treats every cache failure as a miss. It used to catch only the PSR-16 exception for an illegal key, so with the cache backend down `getFlags()` threw, and `save()`/`remove()` threw after the change had been stored (#41).
 - Mutation testing now counts uncovered code (`composer mutation` runs
   `infection --with-uncovered`); template `PublicVisibility` / signature-default
   ignore settings applied. `SqliteIntegrationTest` now declares `#[Covers(DbFlagProvider::class)]` instead of `#[CoversNothing]`, so the table reader is credited. No `src/` changes.

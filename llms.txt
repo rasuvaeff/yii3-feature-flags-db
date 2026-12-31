@@ -12,7 +12,7 @@ composer require rasuvaeff/yii3-feature-flags-db
 - `getFlags()` returns `array<string, Flag>`; one query via yiisoft/db `Query` builder.
 - `save(Flag)` is an upsert keyed by `name`; `remove(string)` is idempotent.
 - Invalid row shape / out-of-range rollout / invalid name throws `InvalidFlagRowException` (never silently skips; core errors wrapped).
-- `CachedFlagProvider` is a PSR-16 decorator; cache read/write failure is non-fatal.
+- `CachedFlagProvider` is a PSR-16 decorator; any cache failure, including an unavailable backend, is non-fatal; after a failed delete the old flags may be served until the TTL expires.
 - `CachedFlagProvider` write-through: after `save()`/`remove()` it calls `clear()` before returning. When inner is read-only, writes are no-ops.
 - `salt === name` is serialised as `''` on write so the round-trip preserves `emptySaltFallsBackToName`.
 - Kill switch, rollout hash, environment targeting — all remain in core.
