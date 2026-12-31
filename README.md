@@ -168,6 +168,9 @@ $provider->remove(name: 'old-checkout');
 - `remove()` is idempotent: deleting a missing name is a no-op.
 - `CachedFlagProvider` is write-through: after a successful `save()`/`remove()`
   it clears its cache before returning, so the next read reflects the change.
+  An unavailable cache fails neither reads nor writes: reads go to the inner
+  provider, and after a failed delete the old flags may be served until the TTL
+  expires.
   When the inner provider is read-only (e.g. `ConfigFlagProvider`), write calls
   are silent no-ops — wrap a config provider safely without exceptions.
 - Salt is normalized: `Flag::__construct()` replaces an empty salt with the

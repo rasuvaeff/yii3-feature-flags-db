@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Rasuvaeff\Yii3FeatureFlagsDb\Tests;
 
+use Psr\SimpleCache\CacheException;
 use Psr\SimpleCache\CacheInterface;
 use Rasuvaeff\Understudy\Arg;
 use Rasuvaeff\Understudy\Understudy;
@@ -14,6 +15,7 @@ use Rasuvaeff\Yii3FeatureFlags\WritableFlagProvider;
 use Rasuvaeff\Yii3FeatureFlagsDb\CachedFlagProvider;
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Data\DataProvider;
 use Testo\Test;
 use Yiisoft\Test\Support\SimpleCache\MemorySimpleCache;
 
@@ -146,6 +148,44 @@ final class CachedFlagProviderTest
 
         verify(fn() => $cache->delete(self::CACHE_KEY), times: 1);
         Understudy::unused($inner);
+    }
+
+    #[DataProvider('cacheOutageProvider')]
+    public function getFlagsAnswersFromInnerWhileTheCacheIsDown(\Throwable $outage): void
+    {
+        $inner = Understudy::for(FlagProvider::class);
+        when(fn() => $inner->getFlags())->returns(['rt-flag' => $this->flag('rt-flag')]);
+        $cache = Understudy::for(CacheInterface::class);
+        when(fn() => $cache->get(Arg::any()))->throws($outage);
+        when(fn() => $cache->set(Arg::any(), Arg::any(), Arg::any()))->throws($outage);
+
+        $result = (new CachedFlagProvider(inner: $inner, cache: $cache))->getFlags();
+
+        Assert::array($result)->hasKeys('rt-flag');
+    }
+
+    #[DataProvider('cacheOutageProvider')]
+    public function writesSucceedWhileTheCacheIsDown(\Throwable $outage): void
+    {
+        $flag = $this->flag('saved-flag');
+        $inner = Understudy::for(WritableFlagProvider::class);
+        $cache = Understudy::for(CacheInterface::class);
+        when(fn() => $cache->delete(self::CACHE_KEY))->throws($outage);
+        $provider = new CachedFlagProvider(inner: $inner, cache: $cache);
+
+        $provider->save(flag: $flag);
+        $provider->remove(name: 'saved-flag');
+
+        verify(fn() => $inner->save($flag), times: 1);
+        verify(fn() => $inner->remove('saved-flag'), times: 1);
+        verify(fn() => $cache->delete(self::CACHE_KEY), times: 2);
+    }
+
+    /** @return iterable<string, array{\Throwable}> */
+    public static function cacheOutageProvider(): iterable
+    {
+        yield 'PSR-16 cache exception' => [new class ('cache is down') extends \RuntimeException implements CacheException {}];
+        yield 'exception of the cache client' => [new \RuntimeException('connection refused')];
     }
 
     public function implementsWritableFlagProvider(): void

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Rasuvaeff\Yii3FeatureFlagsDb;
 
 use Psr\SimpleCache\CacheInterface;
-use Psr\SimpleCache\InvalidArgumentException as CacheInvalidArgumentException;
 use Rasuvaeff\Yii3FeatureFlags\Flag;
 use Rasuvaeff\Yii3FeatureFlags\FlagProvider;
 use Rasuvaeff\Yii3FeatureFlags\WritableFlagProvider;
@@ -35,7 +34,8 @@ final readonly class CachedFlagProvider implements WritableFlagProvider
         try {
             /** @var array<string, Flag>|null $cached */
             $cached = $this->cache->get(key: self::CACHE_KEY);
-        } catch (CacheInvalidArgumentException) {
+        } catch (\Throwable) {
+            // PSR-16 clients also throw their own exceptions when the backend is down.
             $cached = null;
         }
 
@@ -47,7 +47,7 @@ final readonly class CachedFlagProvider implements WritableFlagProvider
 
         try {
             $this->cache->set(key: self::CACHE_KEY, value: $flags, ttl: $this->ttl);
-        } catch (CacheInvalidArgumentException) {
+        } catch (\Throwable) {
             // Cache write failure is non-fatal; flags are still returned.
         }
 
@@ -76,7 +76,7 @@ final readonly class CachedFlagProvider implements WritableFlagProvider
     {
         try {
             $this->cache->delete(key: self::CACHE_KEY);
-        } catch (CacheInvalidArgumentException) {
+        } catch (\Throwable) {
             // Cache clear failure is non-fatal.
         }
     }
